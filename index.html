@@ -1,0 +1,158 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>City News App</title>
+
+<style>
+body {font-family: Arial; background:#1e1e2f; color:white; margin:0;}
+header {text-align:center; padding:15px; background:#0008;}
+.controls {display:flex; flex-wrap:wrap; justify-content:center; gap:10px; padding:10px;}
+input,button {padding:10px; border-radius:8px; border:none;}
+.slider {margin:10px; padding:15px; background:#ffffff10; text-align:center;}
+.container {display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; padding:10px;}
+.card {background:#ffffff10; border-radius:10px; overflow:hidden;}
+.card img {width:100%; height:150px; object-fit:cover;}
+.content {padding:10px;}
+</style>
+</head>
+
+<body>
+
+<header>🌍 City Based News App</header>
+
+<div class="controls">
+    <input id="country" placeholder="Country code (in, us)">
+    <input id="city" placeholder="Enter city (Delhi, Dehradun)">
+    <button onclick="searchNews()">Search</button>
+</div>
+
+<div class="slider" id="slider">Loading news...</div>
+
+<h3>News</h3>
+<div class="container" id="news"></div>
+
+<h3>Bookmarks</h3>
+<div class="container" id="bm"></div>
+
+<script>
+const apiKey="3a127893529d4fbc90386053f92e1374";
+
+let country="in", city="", slide=0, interval;
+
+const newsDiv=document.getElementById("news");
+const slider=document.getElementById("slider");
+const bmDiv=document.getElementById("bm");
+
+// Start
+fetchNews();
+loadBM();
+
+// 🔍 Search (City + Country)
+function searchNews(){
+    country=document.getElementById("country").value || "in";
+    city=document.getElementById("city").value;
+    fetchNews();
+}
+
+// 📰 Fetch News
+function fetchNews(){
+    let url;
+
+    if(city){
+        // city-based search
+        url=`https://newsapi.org/v2/everything?q=${city}&apiKey=${apiKey}`;
+    } else {
+        // country-based headlines
+        url=`https://newsapi.org/v2/top-headlines?country=${country}&apiKey=${apiKey}`;
+    }
+
+    slider.innerHTML="Loading...";
+
+    fetch(url)
+    .then(res=>res.json())
+    .then(data=>{
+        if(!data.articles || data.articles.length===0){
+            slider.innerHTML="⚠️ No news found";
+            newsDiv.innerHTML="";
+            return;
+        }
+        display(data.articles);
+        startSlider(data.articles);
+    })
+    .catch(()=> slider.innerHTML="❌ Error loading news");
+}
+
+// 🔥 Slider
+function startSlider(arr){
+    clearInterval(interval);
+    slide=0;
+
+    interval=setInterval(()=>{
+        slider.innerHTML=`<h3>${arr[slide].title}</h3>`;
+        slide=(slide+1)%arr.length;
+    },3000);
+}
+
+// 📰 Display
+function display(arr){
+    newsDiv.innerHTML="";
+    arr.forEach(a=>{
+        let card=document.createElement("div");
+        card.className="card";
+
+        card.innerHTML=`
+        <img src="${a.urlToImage || 'https://via.placeholder.com/300'}">
+        <div class="content">
+            <h4>${a.title}</h4>
+            <p>${a.description || ""}</p>
+            <a href="${a.url}" target="_blank">Read</a><br>
+            <button onclick='save(${JSON.stringify(a)})'>💾 Save</button>
+        </div>`;
+
+        newsDiv.appendChild(card);
+    });
+}
+
+// 💾 Save Bookmark
+function save(a){
+    let b=JSON.parse(localStorage.getItem("bm"))||[];
+    if(!b.some(x=>x.url===a.url)){
+        b.push(a);
+        localStorage.setItem("bm",JSON.stringify(b));
+        loadBM();
+    }
+}
+
+// 📂 Load Bookmarks
+function loadBM(){
+    bmDiv.innerHTML="";
+    let b=JSON.parse(localStorage.getItem("bm"))||[];
+
+    b.forEach((a,i)=>{
+        let card=document.createElement("div");
+        card.className="card";
+
+        card.innerHTML=`
+        <img src="${a.urlToImage || ''}">
+        <div class="content">
+            <h4>${a.title}</h4>
+            <a href="${a.url}" target="_blank">Open</a><br>
+            <button onclick="del(${i})">❌ Remove</button>
+        </div>`;
+
+        bmDiv.appendChild(card);
+    });
+}
+
+// ❌ Delete Bookmark
+function del(i){
+    let b=JSON.parse(localStorage.getItem("bm"));
+    b.splice(i,1);
+    localStorage.setItem("bm",JSON.stringify(b));
+    loadBM();
+}
+</script>
+
+</body>
+</html>
